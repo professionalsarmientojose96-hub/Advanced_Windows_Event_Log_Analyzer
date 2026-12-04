@@ -29,7 +29,9 @@ def exportar(eventos, formato, carpeta="salidas"):
             for e in eventos:
                 escritor.writerow({**e, "fecha": e["fecha"].isoformat(sep=" ")})
     else:
-        datos = [{**e, "fecha": e["fecha"].isoformat()} for e in eventos]
+        # Solo las columnas públicas: "datos" trae campos crudos sin anonimizar
+        datos = [{**{c: e.get(c) for c in COLUMNAS}, "fecha": e["fecha"].isoformat()}
+                 for e in eventos]
         ruta.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
 
     return ruta

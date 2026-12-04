@@ -3,12 +3,14 @@
 Comandos:
     python main.py [eventos]   Lista eventos filtrados (por defecto: errores de los últimos 7 días).
     python main.py salud       Detecta problemas conocidos del equipo (por defecto: últimos 30 días).
+    python main.py seguridad   Detecta actividad sospechosa (requiere administrador; últimos 30 días).
 
 Ejemplos:
     python main.py --log System --nivel error advertencia --dias 3
     python main.py --id 41 6008 --dias 30            # apagados inesperados
     python main.py --exportar csv                    # guarda en salidas/ (anonimizado)
     python main.py salud --dias 90
+    python main.py seguridad --dias 7
 
 Para leer el log Security hay que abrir la terminal como administrador.
 """
@@ -18,7 +20,7 @@ import sys
 import textwrap
 
 LARGO_MENSAJE = 400   # caracteres que se muestran de cada mensaje en pantalla
-DIAS_POR_COMANDO = {"eventos": 7, "salud": 30}
+DIAS_POR_COMANDO = {"eventos": 7, "salud": 30, "seguridad": 30}
 ETIQUETA_GRAVEDAD = {"alta": "ALTA ", "media": "MEDIA", "baja": "BAJA "}
 
 
@@ -31,23 +33,25 @@ def crear_parser():
         description="WELA — Windows Event Log Analyzer: revisa el Visor de eventos de Windows.",
         epilog="Para leer Security, ejecuta la terminal como administrador.",
     )
-    parser.add_argument("comando", nargs="?", default="eventos", choices=("eventos", "salud"),
+    parser.add_argument("comando", nargs="?", default="eventos",
+                        choices=("eventos", "salud", "seguridad"),
                         help="eventos: lista eventos filtrados (por defecto). "
-                             "salud: detecta problemas conocidos del equipo.")
+                             "salud: detecta problemas conocidos del equipo. "
+                             "seguridad: detecta actividad sospechosa (como administrador).")
     parser.add_argument("--log", nargs="+", default=None,
                         choices=["System", "Application", "Security"], metavar="LOG",
                         help="Logs a revisar: System, Application, Security "
-                             "(eventos: los tres; salud: System y Application).")
+                             "(eventos: los tres; salud: System y Application; seguridad: Security y System).")
     parser.add_argument("--nivel", nargs="+", default=["error"], choices=NIVELES_VALIDOS,
                         metavar="NIVEL",
                         help=f"Solo para 'eventos'. Niveles: {', '.join(NIVELES_VALIDOS)} "
                              "(por defecto: error).")
     parser.add_argument("--dias", type=int, default=None,
                         help="Revisar los últimos N días; 0 = sin límite "
-                             "(por defecto: 7 en eventos, 30 en salud).")
+                             "(por defecto: 7 en eventos, 30 en salud y seguridad).")
     parser.add_argument("--max", type=int, default=None, dest="maximo",
                         help="Máximo de eventos a leer por log (por defecto: 5000 en eventos, "
-                             "20000 en salud).")
+                             "20000 en salud y seguridad).")
     parser.add_argument("--id", nargs="+", type=int, dest="ids", metavar="ID",
                         help="Solo para 'eventos'. Solo estos Event IDs (por ejemplo: --id 41 6008).")
     parser.add_argument("--mostrar", type=int, default=10,
@@ -153,7 +157,7 @@ def comando_eventos(args, lector, desde):
 def mostrar_hallazgo(h, max_objetos=5):
     r = h.regla
     veces = "vez" if h.cantidad == 1 else "veces"
-    print(f"\n[{ETIQUETA_GRAVEDAD[r.gravedad]}] {r.titulo} — {h.cantidad} {veces}")
+    print(f"\n[{ETIQUETA_GRAVEDAD[h.gravedad]}] {r.titulo} — {h.cantidad} {veces}")
     if h.cantidad > 1:
         print(f"        Del {h.primero:%Y-%m-%d} al {h.ultimo:%Y-%m-%d %H:%M}")
     else:
@@ -168,38 +172,86 @@ def mostrar_hallazgo(h, max_objetos=5):
         print(textwrap.fill(lista, width=100, initial_indent="        ",
                             subsequent_indent="        "))
 
+    rafagas = h.rafagas
+    if rafagas:
+        n, minutos = r.umbral
+        print(f"        ¡Atención! {len(rafagas)} ráfaga(s) de {n} o más en {minutos} minutos:")
+        for inicio, fin, cantidad in rafagas[-max_objetos:]:
+            print(f"          {inicio:%Y-%m-%d %H:%M} a {fin:%H:%M} — {cantidad} intentos")
+        if len(rafagas) > max_objetos:
+            print(f"          … y {len(rafagas) - max_objetos} más antiguas")
+
     print(textwrap.fill(r.explicacion, width=100, initial_indent="        ",
                         subsequent_indent="        "))
     print(textwrap.fill("Qué hacer: " + r.recomendacion, width=100,
                         initial_indent="        ", subsequent_indent="        "))
 
 
-def comando_salud(args, lector, desde):
+def diagnosticar(args, lector, desde, titulo, reglas, logs):
+    """Lee los logs, aplica las reglas y muestra los hallazgos ordenados por gravedad."""
     from winlogs.reglas import GRAVEDADES, evaluar
-    from winlogs.reglas.salud import REGLAS_SALUD
 
-    logs = args.log or ["System", "Application"]
     periodo = f"últimos {args.dias} días" if desde else "todo el historial disponible"
-    print(f"WELA · Salud del sistema — {periodo}")
+    print(f"WELA · {titulo} — {periodo}")
 
     leidos = leer_logs(lector, logs, args.maximo or 20000, desde, args.servidor)
     eventos = [e for lista in leidos.values() if lista for e in lista]
     revisados = ", ".join(f"{log} {len(lista)}" for log, lista in leidos.items() if lista is not None)
     print(f"Eventos revisados: {revisados or 'ninguno'}")
 
-    hallazgos = evaluar(eventos, REGLAS_SALUD)
+    hallazgos = evaluar(eventos, reglas)
+    sin_leer = [log for log, lista in leidos.items() if lista is None]
     if not hallazgos:
-        print("\nSin problemas conocidos en este periodo. La wela está tranquila.")
+        if sin_leer:
+            print(f"\nSin hallazgos en lo revisado, pero faltó: {', '.join(sin_leer)}.")
+        else:
+            print("\nSin problemas conocidos en este periodo. La wela está tranquila.")
         return
 
     for h in hallazgos:
         mostrar_hallazgo(h)
 
-    conteo = {g: sum(1 for h in hallazgos if h.regla.gravedad == g) for g in GRAVEDADES}
+    conteo = {g: sum(1 for h in hallazgos if h.gravedad == g) for g in GRAVEDADES}
     print("\n=== Resumen ===")
     print("  " + " · ".join(f"{n} de gravedad {g}" for g, n in conteo.items() if n))
+    if sin_leer:
+        print(f"  No se pudo revisar: {', '.join(sin_leer)}")
 
     exportar_si_se_pidio(args, [e for h in hallazgos for e in h.eventos])
+
+
+def comando_salud(args, lector, desde):
+    from winlogs.reglas.salud import REGLAS_SALUD
+
+    diagnosticar(args, lector, desde, "Salud del sistema", REGLAS_SALUD,
+                 args.log or ["System", "Application"])
+
+
+# ---------------------------------------------------------------------------
+# Comando: seguridad
+# ---------------------------------------------------------------------------
+
+AVISO_SIN_ADMIN = """\
++----------------------------------------------------------------------+
+|  Sin permisos de administrador: no se puede leer el log Security,    |
+|  donde están los inicios de sesión, cuentas nuevas y cambios de      |
+|  privilegios. Solo se revisará System (servicios nuevos, logs        |
+|  borrados).                                                          |
+|                                                                      |
+|  Para el análisis completo: clic derecho en la terminal ->           |
+|  "Ejecutar como administrador" y vuelve a correr el comando.         |
++----------------------------------------------------------------------+"""
+
+
+def comando_seguridad(args, lector, desde):
+    from winlogs.reglas.seguridad import REGLAS_SEGURIDAD
+
+    logs = args.log or ["Security", "System"]
+    if "Security" in logs and not args.servidor and not lector.es_administrador():
+        print(AVISO_SIN_ADMIN + "\n")
+        logs = [log for log in logs if log != "Security"] or logs
+
+    diagnosticar(args, lector, desde, "Seguridad", REGLAS_SEGURIDAD, logs)
 
 
 # ---------------------------------------------------------------------------
@@ -222,10 +274,9 @@ def main(argv=None):
         args.dias = DIAS_POR_COMANDO[args.comando]
     desde = fecha_desde_dias(args.dias)
 
-    if args.comando == "salud":
-        comando_salud(args, lector, desde)
-    else:
-        comando_eventos(args, lector, desde)
+    comandos = {"eventos": comando_eventos, "salud": comando_salud,
+                "seguridad": comando_seguridad}
+    comandos[args.comando](args, lector, desde)
     return 0
 
 

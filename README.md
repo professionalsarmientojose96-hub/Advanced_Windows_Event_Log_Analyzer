@@ -8,9 +8,11 @@ System, Application y Security, filtra por nivel, fecha y Event ID, y exporta lo
 
 Con `python main.py salud` además **diagnostica** el equipo: detecta pantallazos azules, apagados
 inesperados, fallas de disco, del driver de video, de servicios y de aplicaciones, y explica en español
-qué significa cada problema y qué hacer.
+qué significa cada problema y qué hacer. Con `python main.py seguridad` busca **actividad sospechosa**:
+intentos de adivinar contraseñas, accesos por Escritorio remoto, cuentas nuevas, administradores
+agregados, logs borrados y servicios instalados.
 
-Versión actual: **WELA 2.0** (salud del sistema). La versión final será **AWELA** (*Advanced* WELA); ver [PLAN_DE_MEJORA.md](PLAN_DE_MEJORA.md).
+Versión actual: **WELA 3.0** (salud del sistema + seguridad). La versión final será **AWELA** (*Advanced* WELA); ver [PLAN_DE_MEJORA.md](PLAN_DE_MEJORA.md).
 
 ```
 Revisando System, Application, Security — niveles: error — últimos 7 días
@@ -70,9 +72,9 @@ python main.py --help                             # todas las opciones
 | Opción | Qué hace | Por defecto |
 |---|---|---|
 | `--log` | `System`, `Application`, `Security` (uno o varios) | los tres |
-| `--nivel` | `error`, `advertencia`, `info`, `auditoria_exito`, `auditoria_fallo` (no aplica a `salud`) | `error` |
-| `--dias` | Revisar los últimos N días (`0` = sin límite) | `7` (`salud`: `30`) |
-| `--max` | Máximo de eventos a leer por log | `5000` (`salud`: `20000`) |
+| `--nivel` | `error`, `advertencia`, `info`, `auditoria_exito`, `auditoria_fallo` (solo para `eventos`) | `error` |
+| `--dias` | Revisar los últimos N días (`0` = sin límite) | `7` (`salud` y `seguridad`: `30`) |
+| `--max` | Máximo de eventos a leer por log | `5000` (`salud` y `seguridad`: `20000`) |
 | `--id` | Solo estos Event IDs | todos |
 | `--mostrar` | Cuántos eventos mostrar en pantalla por log | `10` |
 | `--exportar` | Guardar en `salidas/` como `csv` o `json` | — |
@@ -124,6 +126,42 @@ falló (la aplicación, el servicio o el disco). Los hallazgos salen ordenados p
 Cada regla compara Event ID **y** fuente (los IDs se repiten entre programas) e ignora el nivel, porque
 Windows registra algunos eventos graves, como Kernel-Power 41, con nivel "información".
 
+### Seguridad
+
+```powershell
+python main.py seguridad              # últimos 30 días (abre la terminal como administrador)
+python main.py seguridad --dias 7
+python main.py seguridad --exportar json
+```
+
+```
+WELA · Seguridad — últimos 30 días
+Eventos revisados: Security 8421, System 989
+
+[ALTA ] Inicios de sesión fallidos — 8 veces
+        Del 2026-12-03 al 2026-12-03 14:05
+        pepe (7), admin desde 198.51.100.9 (1)
+        ¡Atención! 1 ráfaga(s) de 5 o más en 10 minutos:
+          2026-12-03 14:00 a 14:05 — 6 intentos
+        ...
+```
+
+| Gravedad | Qué detecta | Event IDs |
+|---|---|---|
+| Alta | Se borró el log de seguridad o del sistema | 1102, 104 |
+| Alta | Usuario agregado al grupo Administradores | 4732 (solo ese grupo) |
+| Alta | Se creó una cuenta de usuario | 4720 |
+| Alta | **Posible fuerza bruta:** 5 o más inicios fallidos en 10 minutos | 4625 |
+| Media | Cuenta bloqueada | 4740 |
+| Media | Inicio de sesión por Escritorio remoto | 4624 tipo 10 |
+| Media | Se instaló un servicio nuevo | 7045, 4697 |
+| Baja | Inicios de sesión fallidos sueltos (sin ráfagas) | 4625 |
+
+Las cuentas, IPs y grupos se leen de los campos internos del evento, que no cambian con el idioma de
+Windows. Sin permisos de administrador, la herramienta lo avisa y revisa solo el log System.
+
+> **Uso responsable:** revisa solo tus propios equipos o los que administres con permiso.
+
 ### Log Security
 
 Windows solo deja leer el log **Security** con permisos de administrador. Abre la terminal con
@@ -155,7 +193,8 @@ Los eventos pueden contener nombres de usuario, nombre del equipo, IPs y rutas p
 │   ├── exportar.py         # CSV (compatible con Excel) y JSON
 │   └── reglas/
 │       ├── __init__.py     # Motor de reglas: agrupa eventos en hallazgos
-│       └── salud.py        # Reglas de salud del sistema
+│       ├── salud.py        # Reglas de salud del sistema
+│       └── seguridad.py    # Reglas de seguridad (inicios de sesión, cuentas, servicios)
 ├── scripts/Install.ps1     # Instalador
 ├── salidas/                # Exportaciones locales (no se suben)
 ├── requirements.txt
@@ -166,7 +205,7 @@ Los eventos pueden contener nombres de usuario, nombre del equipo, IPs y rutas p
 
 - [x] **Fase 1 — Base sólida:** lectura completa, manejo de errores, opciones, anonimización y exportación
 - [x] **Fase 2 — Salud del sistema (WELA 2.0):** apagados inesperados, pantallazos azules, errores de disco, aplicaciones que fallan
-- [ ] **Fase 3 — Seguridad (WELA 3.0):** inicios de sesión fallidos, usuarios nuevos, cambios de privilegios, logs borrados
+- [x] **Fase 3 — Seguridad (WELA 3.0):** inicios de sesión fallidos, usuarios nuevos, cambios de privilegios, logs borrados
 - [ ] **Fase 4 — Reporte y automatización (AWELA):** reporte en Quarto, datos de ejemplo, tests, CI y ejecución programada
 
 ## Licencia
