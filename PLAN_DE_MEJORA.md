@@ -1,4 +1,7 @@
-# Plan de mejora — Windows_Event_Logs_PY
+# Plan de mejora — WELA (Windows Event Log Analyzer)
+
+Nombres por versión: **WELA 2.0** = fase 2 (salud), **WELA 3.0** = fase 3 (seguridad),
+**AWELA** (*Advanced Windows Event Log Analyzer*) = fase 4, versión final. Ramas: `wela-2.0`, `wela-3.0`...
 
 Objetivo: pasar de un script que imprime errores a una **suite de análisis de eventos de Windows**
 (salud del sistema + seguridad + reporte), lista para portafolio.
@@ -81,7 +84,7 @@ Application, avisa que Security requiere admin y genera un CSV anonimizado.
 
 ---
 
-## Fase 2 — Salud del sistema
+## Fase 2 — Salud del sistema (WELA 2.0) ✅
 
 **Meta:** detectar problemas conocidos de la computadora, no solo listar errores.
 
@@ -102,6 +105,11 @@ Application, avisa que Security requiere admin y genera un CSV anonimizado.
 | 2.3 | Agrupar repetidos (misma app que truena 30 veces = 1 hallazgo con contador) | `Agrupa eventos repetidos` |
 
 **Listo cuando:** el resumen dice, por ejemplo, *"3 apagados inesperados en 7 días; Chrome se cerró 5 veces"*.
+
+**Hecho (rama `wela-2.0`):** motor de reglas en `winlogs/reglas/__init__.py` (incluye 2.3: agrupa por regla
+y por objeto: app, servicio o disco), 14 reglas en `winlogs/reglas/salud.py` (se agregaron WHEA, NTFS 55,
+controlador de disco y driver de video) y comando `python main.py salud`. Se descartó NTFS 98 porque aparece
+en cada arranque con "volumen sano".
 
 ---
 
