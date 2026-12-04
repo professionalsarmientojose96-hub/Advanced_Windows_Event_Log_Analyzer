@@ -1,6 +1,11 @@
-# WELA — Windows Event Log Analyzer
+# AWELA — Advanced Windows Event Log Analyzer
+
+[![CI](https://github.com/professionalsarmientojose96-hub/Windows_Event_Logs_PY/actions/workflows/ci.yml/badge.svg)](https://github.com/professionalsarmientojose96-hub/Windows_Event_Logs_PY/actions/workflows/ci.yml)
+[![Reporte de demo](https://img.shields.io/badge/reporte-demo-0f766e)](https://professionalsarmientojose96-hub.github.io/Windows_Event_Logs_PY/)
 
 *La wela que todo lo ve: lee el Visor de eventos para que tú no tengas que hacerlo.*
+
+**[Ver el reporte de demo →](https://professionalsarmientojose96-hub.github.io/Windows_Event_Logs_PY/)** (generado con datos sintéticos)
 
 Herramienta en **Python** para revisar el **Visor de eventos de Windows** desde la terminal: lee los logs
 System, Application y Security, filtra por nivel, fecha y Event ID, y exporta los resultados a CSV o JSON
@@ -10,9 +15,11 @@ Con `python main.py salud` además **diagnostica** el equipo: detecta pantallazo
 inesperados, fallas de disco, del driver de video, de servicios y de aplicaciones, y explica en español
 qué significa cada problema y qué hacer. Con `python main.py seguridad` busca **actividad sospechosa**:
 intentos de adivinar contraseñas, accesos por Escritorio remoto, cuentas nuevas, administradores
-agregados, logs borrados y servicios instalados.
+agregados, logs borrados y servicios instalados. Y con `python main.py reporte` junta todo en un
+**reporte HTML** con semáforo, gráficas y un resumen ejecutivo que se guarda como **PDF**.
 
-Versión actual: **WELA 3.0** (salud del sistema + seguridad). La versión final será **AWELA** (*Advanced* WELA); ver [PLAN_DE_MEJORA.md](PLAN_DE_MEJORA.md).
+Historia del proyecto: WELA 2.0 (salud) → WELA 3.0 (seguridad) → **AWELA** (reporte, tests y CI);
+ver [PLAN_DE_MEJORA.md](PLAN_DE_MEJORA.md).
 
 ```
 Revisando System, Application, Security — niveles: error — últimos 7 días
@@ -73,13 +80,16 @@ python main.py --help                             # todas las opciones
 |---|---|---|
 | `--log` | `System`, `Application`, `Security` (uno o varios) | los tres |
 | `--nivel` | `error`, `advertencia`, `info`, `auditoria_exito`, `auditoria_fallo` (solo para `eventos`) | `error` |
-| `--dias` | Revisar los últimos N días (`0` = sin límite) | `7` (`salud` y `seguridad`: `30`) |
-| `--max` | Máximo de eventos a leer por log | `5000` (`salud` y `seguridad`: `20000`) |
+| `--dias` | Revisar los últimos N días (`0` = sin límite) | `7` (`salud`, `seguridad` y `reporte`: `30`) |
+| `--max` | Máximo de eventos a leer por log | `5000` (`salud`, `seguridad` y `reporte`: `20000`) |
 | `--id` | Solo estos Event IDs | todos |
 | `--mostrar` | Cuántos eventos mostrar en pantalla por log | `10` |
 | `--exportar` | Guardar en `salidas/` como `csv` o `json` | — |
-| `--sin-anonimizar` | Exportar sin ocultar datos (solo uso local) | — |
+| `--sin-anonimizar` | Exportar o generar el reporte sin ocultar datos (solo uso local) | — |
 | `--servidor` | Equipo remoto (nombre o IP) | este equipo |
+| `--desde-archivo` | Analizar un JSON (ejemplo o exportación) en vez del Visor de eventos | — |
+| `--salida` | Ruta del reporte HTML (solo `reporte`) | `salidas/reporte_FECHA.html` |
+| `--abrir` | Abrir el reporte en el navegador (solo `reporte`) | — |
 
 ### Salud del sistema
 
@@ -162,6 +172,36 @@ Windows. Sin permisos de administrador, la herramienta lo avisa y revisa solo el
 
 > **Uso responsable:** revisa solo tus propios equipos o los que administres con permiso.
 
+### Reporte HTML y resumen ejecutivo (PDF)
+
+```powershell
+python main.py reporte --abrir        # últimos 30 días, se abre en el navegador
+python main.py reporte --dias 90
+python main.py reporte --desde-archivo datos/eventos_ejemplo.json --abrir   # demo, sin Windows
+```
+
+Un solo archivo `.html` en `salidas/`, sin instalar nada más:
+
+- **Semáforo** general: verde (todo en orden), ámbar (hay detalles que revisar) o rojo (requiere atención).
+- **Indicadores:** eventos revisados, errores, problemas de salud y alertas de seguridad.
+- **Resumen ejecutivo:** las acciones más importantes primero, con qué hacer en cada una.
+- **Gráficas** (Chart.js): problemas por día, hallazgos más frecuentes y un mapa de calor por día y hora.
+- **Detalle** de cada hallazgo de salud y seguridad, incluidas las ráfagas de fuerza bruta.
+- **PDF:** el botón *Guardar PDF* usa la impresión del navegador; los estilos de impresión dejan un
+  resumen ejecutivo limpio en A4.
+- Modo oscuro automático, diseño adaptable al celular y anonimizado por defecto.
+
+Está hecho con HTML5, CSS y JavaScript sin frameworks: Python arma la página con su librería estándar
+(`winlogs/reporte/`). Las gráficas cargan Chart.js desde CDN; sin internet el resto del reporte se ve igual.
+
+### Ejecución diaria
+
+```powershell
+.\scripts\Programar-Tarea.ps1                   # reporte diario a las 09:00
+.\scripts\Programar-Tarea.ps1 -Hora 20:30 -ConAdmin   # incluye Security (PowerShell como administrador)
+.\scripts\Programar-Tarea.ps1 -Quitar
+```
+
 ### Log Security
 
 Windows solo deja leer el log **Security** con permisos de administrador. Abre la terminal con
@@ -180,6 +220,11 @@ Los eventos pueden contener nombres de usuario, nombre del equipo, IPs y rutas p
   equipo `EQUIPO_1`, la misma IP `IP_1`; también se ocultan correos, SIDs de usuario y rutas
   `C:\Users\<nombre>`.
 - `salidas/` y los archivos `.csv`/`.json` están en `.gitignore`: **las exportaciones nunca se suben** a GitHub.
+- Los reportes HTML también se anonimizan por defecto y se guardan en `salidas/`.
+- La demo publicada usa **solo eventos sintéticos** (`datos/eventos_ejemplo.json`): tus logs reales nunca
+  salen de tu computadora.
+- Todo texto que viene de los eventos se escapa en el reporte, para que un nombre de cuenta malicioso
+  no pueda inyectar código.
 - La anonimización es una protección razonable, no perfecta: revisa un archivo antes de compartirlo.
 
 ## Estructura
@@ -191,13 +236,23 @@ Los eventos pueden contener nombres de usuario, nombre del equipo, IPs y rutas p
 │   ├── filtros.py          # Filtros por nivel, Event ID y fecha
 │   ├── anonimizar.py       # Oculta usuarios, equipos, IPs, correos y SIDs
 │   ├── exportar.py         # CSV (compatible con Excel) y JSON
-│   └── reglas/
-│       ├── __init__.py     # Motor de reglas: agrupa eventos en hallazgos
-│       ├── salud.py        # Reglas de salud del sistema
-│       └── seguridad.py    # Reglas de seguridad (inicios de sesión, cuentas, servicios)
-├── scripts/Install.ps1     # Instalador
+│   ├── archivo.py          # Leer eventos desde JSON (demo, tests, otros sistemas)
+│   ├── reglas/
+│   │   ├── __init__.py     # Motor de reglas: agrupa eventos en hallazgos
+│   │   ├── salud.py        # Reglas de salud del sistema
+│   │   └── seguridad.py    # Reglas de seguridad (inicios de sesión, cuentas, servicios)
+│   └── reporte/            # Reporte HTML: plantilla, estilos y gráficas
+├── datos/
+│   ├── eventos_ejemplo.json   # Eventos SINTÉTICOS para la demo y los tests
+│   └── generar_ejemplo.py     # Cómo se generan (semilla fija)
+├── tests/                  # pytest: corren en cualquier sistema, sin pywin32
+├── scripts/
+│   ├── Install.ps1         # Instalador
+│   └── Programar-Tarea.ps1 # Reporte diario con el Programador de tareas
+├── .github/workflows/ci.yml   # Tests en Linux y Windows + publicación de la demo
 ├── salidas/                # Exportaciones locales (no se suben)
-├── requirements.txt
+├── requirements.txt        # Para usarlo: pywin32
+├── requirements-dev.txt    # Para desarrollar: pytest
 └── PLAN_DE_MEJORA.md       # Hoja de ruta de la suite
 ```
 
@@ -206,7 +261,15 @@ Los eventos pueden contener nombres de usuario, nombre del equipo, IPs y rutas p
 - [x] **Fase 1 — Base sólida:** lectura completa, manejo de errores, opciones, anonimización y exportación
 - [x] **Fase 2 — Salud del sistema (WELA 2.0):** apagados inesperados, pantallazos azules, errores de disco, aplicaciones que fallan
 - [x] **Fase 3 — Seguridad (WELA 3.0):** inicios de sesión fallidos, usuarios nuevos, cambios de privilegios, logs borrados
-- [ ] **Fase 4 — Reporte y automatización (AWELA):** reporte en Quarto, datos de ejemplo, tests, CI y ejecución programada
+- [x] **Fase 4 — Reporte y automatización (AWELA):** reporte HTML con PDF, datos de ejemplo, tests, CI y ejecución programada
+
+## Desarrollo
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m pytest
+python datos/generar_ejemplo.py     # regenerar los eventos de ejemplo
+```
 
 ## Licencia
 
