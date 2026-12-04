@@ -3,9 +3,14 @@
 Cada evento se convierte en un diccionario con las mismas llaves, para que el
 resto del programa (filtros, reglas, exportación) no dependa de pywin32:
 
-    {"fecha", "log", "nivel", "fuente", "event_id", "equipo", "mensaje"}
+    {"fecha", "log", "nivel", "fuente", "event_id", "equipo", "mensaje", "datos"}
+
+"datos" son los campos crudos del evento (StringInserts) en su posición original;
+las reglas de seguridad los usan porque no dependen del idioma del sistema.
+No se exportan: pueden traer usuarios, IPs y rutas sin anonimizar.
 """
 
+import ctypes
 from datetime import datetime
 
 import pywintypes
@@ -31,6 +36,14 @@ ERRORES_DE_PERMISO = {
 
 # Lo que regresa SafeFormatMessage cuando no encuentra la descripción del evento
 _SIN_DESCRIPCION = "<The description for Event ID"
+
+
+def es_administrador():
+    """True si el proceso corre con permisos de administrador (necesarios para Security)."""
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except (AttributeError, OSError):
+        return False
 
 
 class LogSinPermiso(Exception):
@@ -88,7 +101,8 @@ def leer_eventos(log, maximo=1000, desde=None, servidor=None):
 def a_diccionario(ev, log):
     """Convierte un evento de pywin32 en un diccionario simple."""
     # StringInserts son los "fragmentos" del mensaje; puede venir como None
-    fragmentos = [s for s in (ev.StringInserts or []) if s]
+    datos = [s or "" for s in (ev.StringInserts or [])]
+    fragmentos = [s for s in datos if s]
 
     # Mensaje completo, como lo muestra el Visor de eventos
     try:
@@ -107,4 +121,5 @@ def a_diccionario(ev, log):
         "event_id": ev.EventID & 0xFFFF,  # los bits altos son banderas, no parte del ID
         "equipo": ev.ComputerName,
         "mensaje": mensaje.strip(),
+        "datos": datos,
     }
