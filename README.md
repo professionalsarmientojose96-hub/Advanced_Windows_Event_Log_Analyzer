@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/professionalsarmientojose96-hub/Advanced_Windows_Event_Log_Analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/professionalsarmientojose96-hub/Advanced_Windows_Event_Log_Analyzer/actions/workflows/ci.yml)
 [![Reporte de demo](https://img.shields.io/badge/reporte-demo-0f766e)](https://professionalsarmientojose96-hub.github.io/Advanced_Windows_Event_Log_Analyzer/)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-4.0%20LTS-0f766e)](#hoja-de-ruta)
 
 *La wela que todo lo ve: lee el Visor de eventos para que tú no tengas que hacerlo.*
 
@@ -28,8 +29,8 @@ ver [PLAN_DE_MEJORA.md](PLAN_DE_MEJORA.md).
 
 | Herramienta | Plataforma | Significado | Estado |
 |---|---|---|---|
-| **AWELA** | **Windows** | **Advanced Windows Event Log Analyzer** | **4.0 — estable** |
-| [AWELO](https://github.com/professionalsarmientojose96-hub/AWELO) | Linux | A Watchful Eye on Linux Operations | En desarrollo |
+| **AWELA** | **Windows** | **Advanced Windows Event Log Analyzer** | **4.0 LTS** |
+| [AWELO](https://github.com/professionalsarmientojose96-hub/AWELO) | Linux | A Watchful Eye on Linux Operations | 4.0 LTS |
 | PADRINO | Windows + Linux | Platform Audit, Detection & Response for Infrastructure, Nodes & Operations | Versión Pro ([ver abajo](#versión-pro-padrino)) |
 
 Las tres comparten el motor de reglas, la anonimización y el formato de los hallazgos: un problema que
@@ -280,6 +281,8 @@ Los eventos pueden contener nombres de usuario, nombre del equipo, IPs y rutas p
 - [x] **Fase 2 — Salud del sistema (WELA 2.0):** apagados inesperados, pantallazos azules, errores de disco, aplicaciones que fallan
 - [x] **Fase 3 — Seguridad (WELA 3.0):** inicios de sesión fallidos, usuarios nuevos, cambios de privilegios, logs borrados
 - [x] **Fase 4 — Reporte y automatización (AWELA):** reporte HTML con PDF, datos de ejemplo, tests, CI y ejecución programada
+- [x] **4.0 LTS:** versión de soporte a largo plazo. Solo recibe correcciones de errores y de
+  seguridad (`4.0.x`); las funciones nuevas van en [PADRINO](#versión-pro-padrino).
 
 ## Desarrollo
 
@@ -302,6 +305,8 @@ edición profesional de la familia, en desarrollo. Junta AWELA y AWELO para **in
 - **Correlación entre equipos**: por ejemplo, la misma IP intentando entrar por RDP en Windows y por SSH en Linux.
 - **Historial y tendencias** para ver si un problema empeora con el tiempo.
 - **Alertas y reportes programados** para el equipo de TI o la dirección.
+- **Teléfonos de la empresa**: estado de seguridad (parches, cifrado, root, apps fuera de la tienda)
+  a través del MDM que ya uses, sin leer ubicación ni contenido personal.
 
 ¿Te interesa PADRINO para tu empresa, o quieres soporte o una versión a la medida? Escríbeme a
 **[professional.sarmientojose96@gmail.com](mailto:professional.sarmientojose96@gmail.com)**.
