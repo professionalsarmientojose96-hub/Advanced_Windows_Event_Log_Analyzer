@@ -1,10 +1,14 @@
-"""Revisa eventos del Visor de eventos de Windows.
+"""WELA — Windows Event Log Analyzer.
+
+Comandos:
+    python main.py [eventos]   Lista eventos filtrados (por defecto: errores de los últimos 7 días).
+    python main.py salud       Detecta problemas conocidos del equipo (por defecto: últimos 30 días).
 
 Ejemplos:
-    python main.py                                   # errores de los últimos 7 días
     python main.py --log System --nivel error advertencia --dias 3
     python main.py --id 41 6008 --dias 30            # apagados inesperados
     python main.py --exportar csv                    # guarda en salidas/ (anonimizado)
+    python main.py salud --dias 90
 
 Para leer el log Security hay que abrir la terminal como administrador.
 """
@@ -13,7 +17,9 @@ import argparse
 import sys
 import textwrap
 
-LARGO_MENSAJE = 400  # caracteres que se muestran de cada mensaje en pantalla
+LARGO_MENSAJE = 400   # caracteres que se muestran de cada mensaje en pantalla
+DIAS_POR_COMANDO = {"eventos": 7, "salud": 30}
+ETIQUETA_GRAVEDAD = {"alta": "ALTA ", "media": "MEDIA", "baja": "BAJA "}
 
 
 def crear_parser():
@@ -21,25 +27,33 @@ def crear_parser():
     from winlogs.filtros import NIVELES_VALIDOS
 
     parser = argparse.ArgumentParser(
-        description="Revisa eventos del Visor de eventos de Windows.",
+        prog="wela",
+        description="WELA — Windows Event Log Analyzer: revisa el Visor de eventos de Windows.",
         epilog="Para leer Security, ejecuta la terminal como administrador.",
     )
-    parser.add_argument("--log", nargs="+", default=["System", "Application", "Security"],
+    parser.add_argument("comando", nargs="?", default="eventos", choices=("eventos", "salud"),
+                        help="eventos: lista eventos filtrados (por defecto). "
+                             "salud: detecta problemas conocidos del equipo.")
+    parser.add_argument("--log", nargs="+", default=None,
                         choices=["System", "Application", "Security"], metavar="LOG",
-                        help="Logs a revisar: System, Application, Security (por defecto los tres).")
+                        help="Logs a revisar: System, Application, Security "
+                             "(eventos: los tres; salud: System y Application).")
     parser.add_argument("--nivel", nargs="+", default=["error"], choices=NIVELES_VALIDOS,
                         metavar="NIVEL",
-                        help=f"Niveles a mostrar: {', '.join(NIVELES_VALIDOS)} (por defecto: error).")
-    parser.add_argument("--dias", type=int, default=7,
-                        help="Revisar los últimos N días; 0 = sin límite (por defecto: 7).")
-    parser.add_argument("--max", type=int, default=5000, dest="maximo",
-                        help="Máximo de eventos a leer por log (por defecto: 5000).")
+                        help=f"Solo para 'eventos'. Niveles: {', '.join(NIVELES_VALIDOS)} "
+                             "(por defecto: error).")
+    parser.add_argument("--dias", type=int, default=None,
+                        help="Revisar los últimos N días; 0 = sin límite "
+                             "(por defecto: 7 en eventos, 30 en salud).")
+    parser.add_argument("--max", type=int, default=None, dest="maximo",
+                        help="Máximo de eventos a leer por log (por defecto: 5000 en eventos, "
+                             "20000 en salud).")
     parser.add_argument("--id", nargs="+", type=int, dest="ids", metavar="ID",
-                        help="Solo estos Event IDs (por ejemplo: --id 41 6008).")
+                        help="Solo para 'eventos'. Solo estos Event IDs (por ejemplo: --id 41 6008).")
     parser.add_argument("--mostrar", type=int, default=10,
                         help="Cuántos eventos mostrar en pantalla por log (por defecto: 10).")
     parser.add_argument("--exportar", choices=FORMATOS,
-                        help="Guardar los eventos filtrados en salidas/ como csv o json.")
+                        help="Guardar los eventos encontrados en salidas/ como csv o json.")
     parser.add_argument("--sin-anonimizar", action="store_true",
                         help="Exportar sin ocultar usuarios, equipos e IPs (solo para uso local).")
     parser.add_argument("--servidor",
@@ -47,55 +61,73 @@ def crear_parser():
     return parser
 
 
+# ---------------------------------------------------------------------------
+# Lectura común
+# ---------------------------------------------------------------------------
+
+def leer_logs(lector, logs, maximo, desde, servidor):
+    """Lee cada log y regresa ({log: eventos o None si no se pudo}, avisos impresos)."""
+    resultado = {}
+    for log in logs:
+        try:
+            resultado[log] = lector.leer_eventos(log, maximo=maximo, desde=desde,
+                                                 servidor=servidor)
+        except lector.LogSinPermiso:
+            print(f"  {log}: sin permiso. Abre la terminal como administrador para leerlo.")
+            resultado[log] = None
+        except Exception as e:  # noqa: BLE001 — p. ej. servidor remoto inaccesible
+            print(f"  {log}: no se pudo leer ({e}).")
+            resultado[log] = None
+    return resultado
+
+
+def exportar_si_se_pidio(args, eventos):
+    if not args.exportar:
+        return
+    from winlogs.anonimizar import anonimizar_eventos
+    from winlogs.exportar import exportar
+
+    datos = eventos if args.sin_anonimizar else anonimizar_eventos(eventos)
+    ruta = exportar(datos, args.exportar)
+    nota = "SIN anonimizar: no lo compartas" if args.sin_anonimizar else "anonimizado"
+    print(f"\nExportado ({nota}): {ruta}")
+
+
+def una_linea(texto, largo=LARGO_MENSAJE):
+    texto = " ".join(texto.split())
+    return texto[:largo] + "…" if len(texto) > largo else texto
+
+
+# ---------------------------------------------------------------------------
+# Comando: eventos
+# ---------------------------------------------------------------------------
+
 def mostrar_evento(e):
     print(f"  [{e['fecha']:%Y-%m-%d %H:%M:%S}] {e['nivel'].upper():<11} "
           f"ID {e['event_id']:<5} {e['fuente']}")
-    mensaje = " ".join(e["mensaje"].split())  # una sola línea
-    if len(mensaje) > LARGO_MENSAJE:
-        mensaje = mensaje[:LARGO_MENSAJE] + "…"
+    mensaje = una_linea(e["mensaje"])
     if mensaje:
         print(textwrap.indent(textwrap.fill(mensaje, width=100), "      "))
 
 
-def main(argv=None):
-    # Algunos mensajes traen caracteres que la consola no puede mostrar
-    sys.stdout.reconfigure(errors="replace")
+def comando_eventos(args, lector, desde):
+    from winlogs.filtros import filtrar
 
-    try:
-        from winlogs import lector
-        from winlogs.anonimizar import anonimizar_eventos
-        from winlogs.exportar import exportar
-        from winlogs.filtros import fecha_desde_dias, filtrar
-    except ImportError as e:
-        print(f"Falta una dependencia ({e.name}). Instálala con:\n"
-              "    py -m pip install -r requirements.txt\n"
-              "Esta herramienta solo funciona en Windows.")
-        return 1
-
-    args = crear_parser().parse_args(argv)
-    desde = fecha_desde_dias(args.dias)
+    logs = args.log or ["System", "Application", "Security"]
     periodo = f"últimos {args.dias} días" if desde else "todo el historial disponible"
-    print(f"Revisando {', '.join(args.log)} — niveles: {', '.join(args.nivel)} — {periodo}")
+    print(f"Revisando {', '.join(logs)} — niveles: {', '.join(args.nivel)} — {periodo}")
 
+    leidos = leer_logs(lector, logs, args.maximo or 5000, desde, args.servidor)
     todos, resumen = [], []
-    for log in args.log:
-        print(f"\n=== {log} ===")
-        try:
-            leidos = lector.leer_eventos(log, maximo=args.maximo, desde=desde,
-                                         servidor=args.servidor)
-        except lector.LogSinPermiso:
-            print("  Sin permiso para leer este log. Abre la terminal como administrador.")
+    for log in logs:
+        if leidos[log] is None:
             resumen.append((log, None, None))
             continue
-        except Exception as e:  # noqa: BLE001 — p. ej. servidor remoto inaccesible
-            print(f"  No se pudo leer: {e}")
-            resumen.append((log, None, None))
-            continue
-
-        encontrados = filtrar(leidos, niveles=args.nivel, ids=args.ids)
-        resumen.append((log, len(leidos), len(encontrados)))
+        encontrados = filtrar(leidos[log], niveles=args.nivel, ids=args.ids)
+        resumen.append((log, len(leidos[log]), len(encontrados)))
         todos.extend(encontrados)
 
+        print(f"\n=== {log} ===")
         if not encontrados:
             print("  Sin eventos que cumplan los filtros.")
         for e in encontrados[:args.mostrar]:
@@ -105,18 +137,95 @@ def main(argv=None):
                   f"(usa --mostrar o --exportar para verlos todos)")
 
     print("\n=== Resumen ===")
-    for log, leidos, encontrados in resumen:
-        if leidos is None:
+    for log, n_leidos, n_encontrados in resumen:
+        if n_leidos is None:
             print(f"  {log:<12} no disponible")
         else:
-            print(f"  {log:<12} {encontrados:>5} encontrados de {leidos} revisados")
+            print(f"  {log:<12} {n_encontrados:>5} encontrados de {n_leidos} revisados")
 
-    if args.exportar:
-        datos = todos if args.sin_anonimizar else anonimizar_eventos(todos)
-        ruta = exportar(datos, args.exportar)
-        nota = "SIN anonimizar: no lo compartas" if args.sin_anonimizar else "anonimizado"
-        print(f"\nExportado ({nota}): {ruta}")
+    exportar_si_se_pidio(args, todos)
 
+
+# ---------------------------------------------------------------------------
+# Comando: salud
+# ---------------------------------------------------------------------------
+
+def mostrar_hallazgo(h, max_objetos=5):
+    r = h.regla
+    veces = "vez" if h.cantidad == 1 else "veces"
+    print(f"\n[{ETIQUETA_GRAVEDAD[r.gravedad]}] {r.titulo} — {h.cantidad} {veces}")
+    if h.cantidad > 1:
+        print(f"        Del {h.primero:%Y-%m-%d} al {h.ultimo:%Y-%m-%d %H:%M}")
+    else:
+        print(f"        El {h.ultimo:%Y-%m-%d %H:%M}")
+
+    objetos = h.por_objeto
+    if objetos:
+        lista = ", ".join(f"{nombre} ({n})" for nombre, n in objetos.most_common(max_objetos))
+        resto = len(objetos) - max_objetos
+        if resto > 0:
+            lista += f" y {resto} más"
+        print(textwrap.fill(lista, width=100, initial_indent="        ",
+                            subsequent_indent="        "))
+
+    print(textwrap.fill(r.explicacion, width=100, initial_indent="        ",
+                        subsequent_indent="        "))
+    print(textwrap.fill("Qué hacer: " + r.recomendacion, width=100,
+                        initial_indent="        ", subsequent_indent="        "))
+
+
+def comando_salud(args, lector, desde):
+    from winlogs.reglas import GRAVEDADES, evaluar
+    from winlogs.reglas.salud import REGLAS_SALUD
+
+    logs = args.log or ["System", "Application"]
+    periodo = f"últimos {args.dias} días" if desde else "todo el historial disponible"
+    print(f"WELA · Salud del sistema — {periodo}")
+
+    leidos = leer_logs(lector, logs, args.maximo or 20000, desde, args.servidor)
+    eventos = [e for lista in leidos.values() if lista for e in lista]
+    revisados = ", ".join(f"{log} {len(lista)}" for log, lista in leidos.items() if lista is not None)
+    print(f"Eventos revisados: {revisados or 'ninguno'}")
+
+    hallazgos = evaluar(eventos, REGLAS_SALUD)
+    if not hallazgos:
+        print("\nSin problemas conocidos en este periodo. La wela está tranquila.")
+        return
+
+    for h in hallazgos:
+        mostrar_hallazgo(h)
+
+    conteo = {g: sum(1 for h in hallazgos if h.regla.gravedad == g) for g in GRAVEDADES}
+    print("\n=== Resumen ===")
+    print("  " + " · ".join(f"{n} de gravedad {g}" for g, n in conteo.items() if n))
+
+    exportar_si_se_pidio(args, [e for h in hallazgos for e in h.eventos])
+
+
+# ---------------------------------------------------------------------------
+
+def main(argv=None):
+    # Algunos mensajes traen caracteres que la consola no puede mostrar
+    sys.stdout.reconfigure(errors="replace")
+
+    try:
+        from winlogs import lector
+        from winlogs.filtros import fecha_desde_dias
+    except ImportError as e:
+        print(f"Falta una dependencia ({e.name}). Instálala con:\n"
+              "    python -m pip install -r requirements.txt\n"
+              "Esta herramienta solo funciona en Windows.")
+        return 1
+
+    args = crear_parser().parse_args(argv)
+    if args.dias is None:
+        args.dias = DIAS_POR_COMANDO[args.comando]
+    desde = fecha_desde_dias(args.dias)
+
+    if args.comando == "salud":
+        comando_salud(args, lector, desde)
+    else:
+        comando_eventos(args, lector, desde)
     return 0
 
 
