@@ -172,6 +172,20 @@ semilla fija, `--desde-archivo`, 53 tests, CI en Linux y Windows, demo en GitHub
 
 ---
 
+## Después de la fase 4: AWELA 4.0 es LTS
+
+**AWELA 4.0 es la versión LTS (soporte a largo plazo).** Ya no recibe funciones nuevas, solo
+correcciones de errores y de seguridad (`4.0.x`). Lo mismo aplica a su hermana para Linux,
+[AWELO](https://github.com/professionalsarmientojose96-hub/AWELO).
+
+Todo lo nuevo se construye en **PADRINO** (*Platform Audit, Detection & Response for Infrastructure,
+Nodes & Operations*), la versión Pro híbrida. PADRINO parte de una copia del código, así que AWELA no
+se reorganiza para él. Incluye el núcleo común, el agente por equipo, el historial y el módulo de
+móviles. El detalle está en la
+[fase 5 del plan de AWELO](https://github.com/professionalsarmientojose96-hub/AWELO/blob/main/PLAN_DE_MEJORA.md#fase-5--puente-a-padrino-futuro-fuera-de-este-plan-awela-y-awelo-quedan-lts).
+
+---
+
 ## Reglas de privacidad (todas las fases)
 
 - Nunca subir logs reales: `salidas/` y exportaciones están en `.gitignore`.
