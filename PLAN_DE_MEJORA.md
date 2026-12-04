@@ -113,7 +113,7 @@ en cada arranque con "volumen sano".
 
 ---
 
-## Fase 3 — Seguridad
+## Fase 3 — Seguridad (WELA 3.0) ✅
 
 **Meta:** detectar actividad sospechosa. Requiere ejecutar como administrador (log Security).
 
@@ -135,6 +135,12 @@ en cada arranque con "volumen sano".
 | 3.4 | Aviso claro cuando no se ejecuta como admin | `Avisa cuando faltan permisos de administrador` |
 
 **Listo cuando:** generando 5 contraseñas incorrectas a propósito en tu equipo, la herramienta las reporta como alerta.
+
+**Hecho (rama `wela-3.0`):** 7 reglas en `winlogs/reglas/seguridad.py` (se agregaron 104 y 4697). El motor
+ganó `condicion` (4624 solo tipo 10, 4732 solo Administradores), `obtener_objeto` desde los campos crudos del
+evento (independientes del idioma) y `umbral`: 5 fallos en 10 minutos suben el hallazgo a gravedad alta y se
+listan las ráfagas. `python main.py seguridad` avisa en un recuadro si falta admin y sigue con System. Los
+campos crudos nunca se exportan.
 
 > Uso responsable: la herramienta es para revisar **tus propios equipos** o los que administres con permiso.
 
