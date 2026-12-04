@@ -1,0 +1,72 @@
+# CI de AWELA
+# - Tests en Linux (sin pywin32: todo se prueba con datos de ejemplo) y en Windows (con pywin32,
+#   leyendo el Visor de eventos real del servidor de GitHub).
+# - En main: publica en GitHub Pages el reporte de demo, generado SOLO con datos sintéticos.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests (Linux, Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -v
+
+  windows:
+    name: Tests y prueba real (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q
+      - name: Leer el Visor de eventos del servidor
+        run: |
+          python main.py --dias 1 --mostrar 2
+          python main.py salud --dias 7
+          python main.py reporte --dias 7 --salida salidas/reporte_ci.html
+
+  publicar:
+    name: Publicar reporte de demo
+    needs: [tests, windows]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacion.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Generar reporte con datos sintéticos
+        # --sin-anonimizar: los datos son inventados; así la demo muestra cuentas e IPs de ejemplo
+        run: python main.py reporte --desde-archivo datos/eventos_ejemplo.json --sin-anonimizar --salida _site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: publicacion
+        uses: actions/deploy-pages@v4
