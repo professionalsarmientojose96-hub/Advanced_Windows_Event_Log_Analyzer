@@ -1,0 +1,21 @@
+# Exportaciones de eventos: pueden traer datos del equipo, NUNCA se suben
+salidas/*
+!salidas/.gitkeep
+*.csv
+*.json
+# Los eventos de ejemplo son sintéticos y sí se suben (fase 4)
+!datos/eventos_ejemplo.json
+
+# Inventario de software que generaba la versión anterior del instalador
+programas.csv
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Editor
+.vscode/
+*.code-workspace
