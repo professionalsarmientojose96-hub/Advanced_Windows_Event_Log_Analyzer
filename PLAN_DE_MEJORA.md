@@ -42,8 +42,8 @@ Windows_Event_Logs_PY/
 │       ├── salud.py           # Apagados, pantallazos azules, disco, crashes
 │       └── seguridad.py       # Logins fallidos, usuarios nuevos, logs borrados...
 ├── reporte/
-│   ├── reporte.qmd            # Reporte en Quarto (mismo estilo que inflacion_personal)
-│   └── estilos.scss
+│   ├── plantilla.html         # Reporte HTML5 (en winlogs/reporte/; antes se planeó Quarto)
+│   └── estilos.css
 ├── datos/
 │   └── eventos_ejemplo.json   # Eventos SINTÉTICOS para demo y tests
 ├── tests/
@@ -146,7 +146,7 @@ campos crudos nunca se exportan.
 
 ---
 
-## Fase 4 — Reporte, demo y automatización
+## Fase 4 — Reporte, demo y automatización (AWELA) ✅
 
 **Meta:** que se vea y funcione como los otros dos proyectos del portafolio.
 
@@ -162,6 +162,13 @@ campos crudos nunca se exportan.
 
 **Listo cuando:** el repo tiene insignia verde, link a un reporte publicado con datos de ejemplo y tus
 logs reales nunca salen de tu computadora.
+
+**Hecho (rama `awela`):** se cambió Quarto por un reporte **HTML5 + CSS + Chart.js** generado con la
+librería estándar de Python (`winlogs/reporte/`), para no instalar R ni Quarto. Incluye semáforo,
+indicadores, resumen ejecutivo, gráficas, mapa de calor y un botón *Guardar PDF* con estilos de impresión.
+Misma identidad visual que inflacion_personal, con acento verde azulado. 2 114 eventos sintéticos con
+semilla fija, `--desde-archivo`, 53 tests, CI en Linux y Windows, demo en GitHub Pages y
+`Programar-Tarea.ps1`.
 
 ---
 
