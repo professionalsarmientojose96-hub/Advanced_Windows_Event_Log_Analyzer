@@ -1,9 +1,10 @@
-"""WELA — Windows Event Log Analyzer.
+"""AWELA — Advanced Windows Event Log Analyzer.
 
 Comandos:
     python main.py [eventos]   Lista eventos filtrados (por defecto: errores de los últimos 7 días).
     python main.py salud       Detecta problemas conocidos del equipo (por defecto: últimos 30 días).
     python main.py seguridad   Detecta actividad sospechosa (requiere administrador; últimos 30 días).
+    python main.py reporte     Reporte HTML con semáforo, gráficas y resumen ejecutivo (PDF).
 
 Ejemplos:
     python main.py --log System --nivel error advertencia --dias 3
@@ -11,6 +12,8 @@ Ejemplos:
     python main.py --exportar csv                    # guarda en salidas/ (anonimizado)
     python main.py salud --dias 90
     python main.py seguridad --dias 7
+    python main.py reporte --abrir
+    python main.py reporte --desde-archivo datos/eventos_ejemplo.json   # demo, sin Windows
 
 Para leer el log Security hay que abrir la terminal como administrador.
 """
@@ -20,7 +23,7 @@ import sys
 import textwrap
 
 LARGO_MENSAJE = 400   # caracteres que se muestran de cada mensaje en pantalla
-DIAS_POR_COMANDO = {"eventos": 7, "salud": 30, "seguridad": 30}
+DIAS_POR_COMANDO = {"eventos": 7, "salud": 30, "seguridad": 30, "reporte": 30}
 ETIQUETA_GRAVEDAD = {"alta": "ALTA ", "media": "MEDIA", "baja": "BAJA "}
 
 
@@ -29,29 +32,31 @@ def crear_parser():
     from winlogs.filtros import NIVELES_VALIDOS
 
     parser = argparse.ArgumentParser(
-        prog="wela",
-        description="WELA — Windows Event Log Analyzer: revisa el Visor de eventos de Windows.",
+        prog="awela",
+        description="AWELA — Advanced Windows Event Log Analyzer: revisa el Visor de eventos de Windows.",
         epilog="Para leer Security, ejecuta la terminal como administrador.",
     )
     parser.add_argument("comando", nargs="?", default="eventos",
-                        choices=("eventos", "salud", "seguridad"),
+                        choices=("eventos", "salud", "seguridad", "reporte"),
                         help="eventos: lista eventos filtrados (por defecto). "
                              "salud: detecta problemas conocidos del equipo. "
-                             "seguridad: detecta actividad sospechosa (como administrador).")
+                             "seguridad: detecta actividad sospechosa (como administrador). "
+                             "reporte: genera un reporte HTML con todo lo anterior.")
     parser.add_argument("--log", nargs="+", default=None,
                         choices=["System", "Application", "Security"], metavar="LOG",
                         help="Logs a revisar: System, Application, Security "
-                             "(eventos: los tres; salud: System y Application; seguridad: Security y System).")
+                             "(eventos y reporte: los tres; salud: System y Application; "
+                             "seguridad: Security y System).")
     parser.add_argument("--nivel", nargs="+", default=["error"], choices=NIVELES_VALIDOS,
                         metavar="NIVEL",
                         help=f"Solo para 'eventos'. Niveles: {', '.join(NIVELES_VALIDOS)} "
                              "(por defecto: error).")
     parser.add_argument("--dias", type=int, default=None,
                         help="Revisar los últimos N días; 0 = sin límite "
-                             "(por defecto: 7 en eventos, 30 en salud y seguridad).")
+                             "(por defecto: 7 en eventos, 30 en los demás).")
     parser.add_argument("--max", type=int, default=None, dest="maximo",
                         help="Máximo de eventos a leer por log (por defecto: 5000 en eventos, "
-                             "20000 en salud y seguridad).")
+                             "20000 en los demás).")
     parser.add_argument("--id", nargs="+", type=int, dest="ids", metavar="ID",
                         help="Solo para 'eventos'. Solo estos Event IDs (por ejemplo: --id 41 6008).")
     parser.add_argument("--mostrar", type=int, default=10,
@@ -59,9 +64,18 @@ def crear_parser():
     parser.add_argument("--exportar", choices=FORMATOS,
                         help="Guardar los eventos encontrados en salidas/ como csv o json.")
     parser.add_argument("--sin-anonimizar", action="store_true",
-                        help="Exportar sin ocultar usuarios, equipos e IPs (solo para uso local).")
+                        help="Exportar o generar el reporte sin ocultar usuarios, equipos e IPs "
+                             "(solo para uso local).")
     parser.add_argument("--servidor",
                         help="Equipo remoto (nombre o IP). Requiere permisos y reglas de firewall.")
+    parser.add_argument("--desde-archivo", metavar="JSON",
+                        help="Analizar eventos de un archivo JSON (p. ej. datos/eventos_ejemplo.json "
+                             "o una exportación) en lugar del Visor de eventos. Funciona sin Windows.")
+    parser.add_argument("--salida", metavar="RUTA",
+                        help="Solo para 'reporte'. Dónde guardar el HTML "
+                             "(por defecto: salidas/reporte_FECHA.html).")
+    parser.add_argument("--abrir", action="store_true",
+                        help="Solo para 'reporte'. Abrir el reporte en el navegador al terminar.")
     return parser
 
 
@@ -247,11 +261,49 @@ def comando_seguridad(args, lector, desde):
     from winlogs.reglas.seguridad import REGLAS_SEGURIDAD
 
     logs = args.log or ["Security", "System"]
+    logs = quitar_security_sin_admin(args, lector, logs)
+    diagnosticar(args, lector, desde, "Seguridad", REGLAS_SEGURIDAD, logs)
+
+
+def quitar_security_sin_admin(args, lector, logs):
     if "Security" in logs and not args.servidor and not lector.es_administrador():
         print(AVISO_SIN_ADMIN + "\n")
-        logs = [log for log in logs if log != "Security"] or logs
+        return [log for log in logs if log != "Security"] or logs
+    return logs
 
-    diagnosticar(args, lector, desde, "Seguridad", REGLAS_SEGURIDAD, logs)
+
+# ---------------------------------------------------------------------------
+# Comando: reporte
+# ---------------------------------------------------------------------------
+
+def comando_reporte(args, lector, desde):
+    import webbrowser
+    from datetime import datetime
+
+    from winlogs.reglas import evaluar
+    from winlogs.reglas.salud import REGLAS_SALUD
+    from winlogs.reglas.seguridad import REGLAS_SEGURIDAD
+    from winlogs.reporte import generar_html, guardar
+
+    logs = quitar_security_sin_admin(args, lector, args.log or ["System", "Application", "Security"])
+    print("AWELA · Generando reporte...")
+    leidos = leer_logs(lector, logs, args.maximo or 20000, desde, args.servidor)
+    eventos = [e for lista in leidos.values() if lista for e in lista]
+    revisados = [log for log, lista in leidos.items() if lista is not None]
+    print(f"Eventos revisados: {len(eventos)} ({', '.join(revisados) or 'ninguno'})")
+
+    hasta = getattr(lector, "ultima_fecha", None) or datetime.now()
+    pagina = generar_html(
+        eventos, evaluar(eventos, REGLAS_SALUD), evaluar(eventos, REGLAS_SEGURIDAD),
+        desde=desde, hasta=hasta, logs_revisados=revisados,
+        seguridad_revisada="Security" in revisados, anonimizar=not args.sin_anonimizar,
+    )
+    ruta = guardar(pagina, args.salida)
+    nota = "SIN anonimizar: no lo compartas" if args.sin_anonimizar else "anonimizado"
+    print(f"Reporte ({nota}): {ruta}")
+    print("Para el PDF / resumen ejecutivo: ábrelo y usa el botón 'Guardar PDF'.")
+    if args.abrir:
+        webbrowser.open(ruta.resolve().as_uri())
 
 
 # ---------------------------------------------------------------------------
@@ -260,22 +312,36 @@ def main(argv=None):
     # Algunos mensajes traen caracteres que la consola no puede mostrar
     sys.stdout.reconfigure(errors="replace")
 
-    try:
-        from winlogs import lector
-        from winlogs.filtros import fecha_desde_dias
-    except ImportError as e:
-        print(f"Falta una dependencia ({e.name}). Instálala con:\n"
-              "    python -m pip install -r requirements.txt\n"
-              "Esta herramienta solo funciona en Windows.")
-        return 1
+    from winlogs.filtros import fecha_desde_dias
 
     args = crear_parser().parse_args(argv)
     if args.dias is None:
         args.dias = DIAS_POR_COMANDO[args.comando]
-    desde = fecha_desde_dias(args.dias)
+
+    if args.desde_archivo:
+        from winlogs.archivo import FuenteArchivo
+
+        try:
+            lector = FuenteArchivo(args.desde_archivo)
+        except (OSError, ValueError, KeyError) as e:
+            print(f"No se pudo leer {args.desde_archivo}: {e}")
+            return 1
+        args.servidor = None
+        # Los días se cuentan desde el evento más reciente del archivo
+        desde = lector.desde_dias(args.dias)
+    else:
+        try:
+            from winlogs import lector
+        except ImportError as e:
+            print(f"Falta una dependencia ({e.name}). Instálala con:\n"
+                  "    python -m pip install -r requirements.txt\n"
+                  "Leer el Visor de eventos solo funciona en Windows; en otro sistema usa "
+                  "--desde-archivo.")
+            return 1
+        desde = fecha_desde_dias(args.dias)
 
     comandos = {"eventos": comando_eventos, "salud": comando_salud,
-                "seguridad": comando_seguridad}
+                "seguridad": comando_seguridad, "reporte": comando_reporte}
     comandos[args.comando](args, lector, desde)
     return 0
 
