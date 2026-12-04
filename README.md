@@ -18,8 +18,23 @@ intentos de adivinar contraseñas, accesos por Escritorio remoto, cuentas nuevas
 agregados, logs borrados y servicios instalados. Y con `python main.py reporte` junta todo en un
 **reporte HTML** con semáforo, gráficas y un resumen ejecutivo que se guarda como **PDF**.
 
+Edición hermana de [AWELO](https://github.com/professionalsarmientojose96-hub/AWELO) (*A Watchful Eye on Linux Operations*), que hace lo mismo con
+los registros de Linux.
+
 Historia del proyecto: WELA 2.0 (salud) → WELA 3.0 (seguridad) → **AWELA** (reporte, tests y CI);
 ver [PLAN_DE_MEJORA.md](PLAN_DE_MEJORA.md).
+
+## La familia
+
+| Herramienta | Plataforma | Significado | Estado |
+|---|---|---|---|
+| **AWELA** | **Windows** | **Advanced Windows Event Log Analyzer** | **4.0 — estable** |
+| [AWELO](https://github.com/professionalsarmientojose96-hub/AWELO) | Linux | A Watchful Eye on Linux Operations | En desarrollo |
+| PADRINO | Windows + Linux | Platform Audit, Detection & Response for Infrastructure, Nodes & Operations | Versión Pro ([ver abajo](#versión-pro-padrino)) |
+
+Las tres comparten el motor de reglas, la anonimización y el formato de los hallazgos: un problema que
+existe en ambos sistemas (apagado inesperado, servicio caído, fuerza bruta, cuenta nueva…) se llama igual
+en AWELA y en AWELO.
 
 ```
 Revisando System, Application, Security — niveles: error — últimos 7 días
@@ -43,6 +58,9 @@ Revisando System, Application, Security — niveles: error — últimos 7 días
 - Windows 10/11
 - Python 3.10 o superior
 - [pywin32](https://pypi.org/project/pywin32/) (se instala con el script)
+
+La demo (`--desde-archivo datos/eventos_ejemplo.json`) y los tests funcionan en cualquier sistema,
+sin Windows ni pywin32.
 
 ## Instalación
 
@@ -267,9 +285,26 @@ Los eventos pueden contener nombres de usuario, nombre del equipo, IPs y rutas p
 
 ```powershell
 python -m pip install -r requirements-dev.txt
-python -m pytest
+python -m pytest                    # 53 tests, sin pywin32
 python datos/generar_ejemplo.py     # regenerar los eventos de ejemplo
 ```
+
+La integración continua corre los tests en Linux (Python 3.10 y 3.14) y en Windows, y publica el
+reporte de demo en GitHub Pages.
+
+## Versión Pro: PADRINO
+
+**PADRINO** — *Platform Audit, Detection & Response for Infrastructure, Nodes & Operations* — es la
+edición profesional de la familia, en desarrollo. Junta AWELA y AWELO para **infraestructura híbrida**:
+
+- Equipos **Windows y Linux en un solo reporte**, con los mismos hallazgos y la misma escala de gravedad.
+- **Varios equipos a la vez**: servidores, estaciones de trabajo y máquinas virtuales.
+- **Correlación entre equipos**: por ejemplo, la misma IP intentando entrar por RDP en Windows y por SSH en Linux.
+- **Historial y tendencias** para ver si un problema empeora con el tiempo.
+- **Alertas y reportes programados** para el equipo de TI o la dirección.
+
+¿Te interesa PADRINO para tu empresa, o quieres soporte o una versión a la medida? Escríbeme a
+**[professional.sarmientojose96@gmail.com](mailto:professional.sarmientojose96@gmail.com)**.
 
 ## Licencia
 
