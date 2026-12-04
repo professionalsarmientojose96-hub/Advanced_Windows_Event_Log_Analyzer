@@ -30,7 +30,7 @@ Cada fase termina en algo que funciona y se puede subir por sí solo. Las tareas
 ## Estructura objetivo (al terminar la fase 4)
 
 ```
-Windows_Event_Logs_PY/
+Advanced_Windows_Event_Log_Analyzer/
 ├── main.py                    # Punto de entrada: python main.py --log System --dias 7
 ├── winlogs/
 │   ├── __init__.py

@@ -1,11 +1,11 @@
 # AWELA — Advanced Windows Event Log Analyzer
 
-[![CI](https://github.com/professionalsarmientojose96-hub/Windows_Event_Logs_PY/actions/workflows/ci.yml/badge.svg)](https://github.com/professionalsarmientojose96-hub/Windows_Event_Logs_PY/actions/workflows/ci.yml)
-[![Reporte de demo](https://img.shields.io/badge/reporte-demo-0f766e)](https://professionalsarmientojose96-hub.github.io/Windows_Event_Logs_PY/)
+[![CI](https://github.com/professionalsarmientojose96-hub/Advanced_Windows_Event_Log_Analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/professionalsarmientojose96-hub/Advanced_Windows_Event_Log_Analyzer/actions/workflows/ci.yml)
+[![Reporte de demo](https://img.shields.io/badge/reporte-demo-0f766e)](https://professionalsarmientojose96-hub.github.io/Advanced_Windows_Event_Log_Analyzer/)
 
 *La wela que todo lo ve: lee el Visor de eventos para que tú no tengas que hacerlo.*
 
-**[Ver el reporte de demo →](https://professionalsarmientojose96-hub.github.io/Windows_Event_Logs_PY/)** (generado con datos sintéticos)
+**[Ver el reporte de demo →](https://professionalsarmientojose96-hub.github.io/Advanced_Windows_Event_Log_Analyzer/)** (generado con datos sintéticos)
 
 Herramienta en **Python** para revisar el **Visor de eventos de Windows** desde la terminal: lee los logs
 System, Application y Security, filtra por nivel, fecha y Event ID, y exporta los resultados a CSV o JSON
@@ -41,7 +41,7 @@ Revisando System, Application, Security — niveles: error — últimos 7 días
 ## Requisitos
 
 - Windows 10/11
-- Python 3.9 o superior
+- Python 3.10 o superior
 - [pywin32](https://pypi.org/project/pywin32/) (se instala con el script)
 
 ## Instalación

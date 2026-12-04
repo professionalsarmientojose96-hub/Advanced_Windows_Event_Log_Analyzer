@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Instala lo necesario para Windows_Event_Logs_PY: Python (si falta) y las
+    Instala lo necesario para AWELA: Python (si falta) y las
     dependencias de requirements.txt.
 
 .DESCRIPTION
@@ -29,7 +29,7 @@ function Find-Python {
     # Primero "python" (lo que la persona escribe normalmente) y luego "py".
     foreach ($cmd in @('python', 'py')) {
         if (Get-Command $cmd -ErrorAction SilentlyContinue) {
-            & $cmd -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" 2>$null
+            & $cmd -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" 2>$null
             if ($LASTEXITCODE -eq 0) { return $cmd }
         }
     }
@@ -44,7 +44,7 @@ function Update-SessionPath {
     $env:Path = "$maquina;$usuario"
 }
 
-Write-Host "== Windows_Event_Logs_PY: instalación ==" -ForegroundColor Cyan
+Write-Host "== AWELA: instalación ==" -ForegroundColor Cyan
 
 $python = Find-Python
 if (-not $python) {

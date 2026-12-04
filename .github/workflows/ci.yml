@@ -17,11 +17,12 @@ jobs:
     name: Tests (Linux, Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false   # si falla una versión, las demás terminan igual
       matrix:
-        python: ["3.9", "3.13"]
+        python: ["3.10", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements-dev.txt
@@ -31,10 +32,10 @@ jobs:
     name: Tests y prueba real (Windows)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - run: python -m pip install -r requirements.txt -r requirements-dev.txt
       - run: python -m pytest -q
       - name: Leer el Visor de eventos del servidor
@@ -58,15 +59,15 @@ jobs:
       name: github-pages
       url: ${{ steps.publicacion.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - name: Generar reporte con datos sintéticos
         # --sin-anonimizar: los datos son inventados; así la demo muestra cuentas e IPs de ejemplo
         run: python main.py reporte --desde-archivo datos/eventos_ejemplo.json --sin-anonimizar --salida _site/index.html
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
       - id: publicacion
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
