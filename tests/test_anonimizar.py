@@ -35,3 +35,40 @@ def test_anonimizar_eventos_no_modifica_el_original():
     [copia] = anonimizar_eventos([original], anon())
     assert original["mensaje"] == "hola pepe" and original["equipo"] == "PC-PEPE"
     assert "pepe" not in copia["mensaje"] and copia["equipo"].startswith("EQUIPO_")
+
+
+# --- Objetos de los hallazgos (4.0.1) -----------------------------------------
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("clave, objeto, esperado", [
+    ("inicio_fallido", "ana desde 203.0.113.5", "USUARIO_1 desde IP_1"),
+    ("inicio_fallido", "ana (local)", "USUARIO_1 (local)"),
+    ("inicio_remoto", "soporte desde 198.51.100.23", "USUARIO_1 desde IP_1"),
+    ("usuario_creado", "soporte2", "USUARIO_1"),
+    ("cuenta_bloqueada", "Administrador", "USUARIO_1"),
+    ("admin_agregado", "S-1-5-21-1000-2000-3000-1005", "SID_1"),
+    ("inicio_fallido", "SISTEMA (local)", "SISTEMA (local)"),       # cuenta del sistema: visible
+    # Reglas cuyo objeto no es una cuenta: solo los patrones de siempre
+    ("servicio_instalado", "WinSvcHelper", "WinSvcHelper"),
+    ("disco_sector", r"\Device\Harddisk1\DR1", r"\Device\Harddisk1\DR1"),
+    ("app_error", r"C:\Users\ana\app.exe", r"C:\Users\USUARIO_1\app.exe"),
+])
+def test_objeto(clave, objeto, esperado):
+    assert anon().objeto(clave, objeto) == esperado
+
+
+def test_objeto_y_mensaje_comparten_marcadores():
+    """La misma cuenta es el mismo USUARIO_n en el objeto y en el mensaje del evento."""
+    a = anon()
+    assert a.objeto("inicio_fallido", "luis desde 203.0.113.5") == "USUARIO_1 desde IP_1"
+    assert a.texto("Nombre de cuenta: luis\nDirección de red de origen: 203.0.113.5") == \
+        "Nombre de cuenta: USUARIO_1\nDirección de red de origen: IP_1"
+
+
+def test_las_claves_con_cuenta_existen():
+    from winlogs.anonimizar import CLAVES_CON_CUENTA
+    from winlogs.reglas.salud import REGLAS_SALUD
+    from winlogs.reglas.seguridad import REGLAS_SEGURIDAD
+    assert CLAVES_CON_CUENTA <= {r.clave for r in REGLAS_SALUD + REGLAS_SEGURIDAD}

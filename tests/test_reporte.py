@@ -66,3 +66,17 @@ def test_main_salud_y_seguridad_desde_archivo(capsys):
 
 def test_main_archivo_inexistente(capsys):
     assert main.main(["salud", "--desde-archivo", "no_existe.json"]) == 1
+
+
+def test_reporte_anonimizado_oculta_las_cuentas_de_los_hallazgos(eventos_ejemplo, monkeypatch):
+    """Hasta 4.0.0 se ocultaba la IP de "ana desde 203.0.113.45" pero no "ana" (4.0.1)."""
+    import re
+    monkeypatch.setattr("getpass.getuser", lambda: "pepe")   # no depende de quién corre la prueba
+    pagina = reporte(eventos_ejemplo)
+    objetos = re.findall(r"<li>([^<]+)<b>", pagina)
+    assert any(o.startswith("USUARIO_") and " desde IP_" in o for o in objetos)
+    assert any(o.startswith("USUARIO_") and o.endswith(" (local)") for o in objetos)
+    for cuenta in ("ana", "administrador", "admin", "soporte", "soporte2"):
+        assert not [o for o in objetos if o == cuenta or o.startswith(cuenta + " ")], cuenta
+    sin_anonimizar = re.findall(r"<li>([^<]+)<b>", reporte(eventos_ejemplo, anonimizar=False))
+    assert "ana desde 203.0.113.45" in sin_anonimizar                 # sin anonimizar, tal cual

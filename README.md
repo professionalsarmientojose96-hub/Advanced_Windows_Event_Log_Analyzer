@@ -286,6 +286,9 @@ Los eventos pueden contener nombres de usuario, nombre del equipo, IPs y rutas p
 - [x] **Fase 4 — Reporte y automatización (AWELA):** reporte HTML con PDF, datos de ejemplo, tests, CI y ejecución programada
 - [x] **4.0 LTS:** versión de soporte a largo plazo. Solo recibe correcciones de errores y de
   seguridad (`4.0.x`); las funciones nuevas van en [PADRINO](#versión-pro-padrino).
+  - **4.0.1:** el reporte anonimizado ocultaba la IP de los hallazgos pero no la cuenta ("ana desde
+    IP_1", "soporte2"). Ahora la cuenta también sale como `USUARIO_n`, con el mismo marcador que en los
+    mensajes; las cuentas del sistema (`SISTEMA`) se siguen viendo.
 
 ## Desarrollo
 
